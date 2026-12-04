@@ -1,4 +1,3 @@
-/* CIRCA 2027 — main JavaScript */
 
 "use strict";
 
@@ -7,7 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /* 1. Countdown */
   const eventDate = new Date("2027-04-25T09:00:00+01:00").getTime();
-  const countdownFields = {
+  const cd = {
     days: document.querySelector("#days"),
     hours: document.querySelector("#hours"),
     minutes: document.querySelector("#minutes"),
@@ -15,22 +14,15 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   function updateCountdown() {
-    if (!Object.values(countdownFields).every(Boolean)) return;
-
-    const remaining = Math.max(0, eventDate - Date.now());
-    const days = Math.floor(remaining / 86_400_000);
-    const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
-    const minutes = Math.floor((remaining % 3_600_000) / 60_000);
-    const seconds = Math.floor((remaining % 60_000) / 1_000);
-
-    countdownFields.days.textContent = String(days).padStart(3, "0");
-    countdownFields.hours.textContent = String(hours).padStart(2, "0");
-    countdownFields.minutes.textContent = String(minutes).padStart(2, "0");
-    countdownFields.seconds.textContent = String(seconds).padStart(2, "0");
+    if (!Object.values(cd).every(Boolean)) return;
+    const r = Math.max(0, eventDate - Date.now());
+    cd.days.textContent = String(Math.floor(r / 86_400_000)).padStart(3, "0");
+    cd.hours.textContent = String(Math.floor((r % 86_400_000) / 3_600_000)).padStart(2, "0");
+    cd.minutes.textContent = String(Math.floor((r % 3_600_000) / 60_000)).padStart(2, "0");
+    cd.seconds.textContent = String(Math.floor((r % 60_000) / 1_000)).padStart(2, "0");
   }
-
   updateCountdown();
-  window.setInterval(updateCountdown, 1000);
+  setInterval(updateCountdown, 1000);
 
   /* 2. Mobile navigation */
   const menuToggle = document.querySelector(".menu-toggle");
@@ -48,21 +40,15 @@ document.addEventListener("DOMContentLoaded", () => {
       menuToggle.setAttribute("aria-expanded", String(!isOpen));
       navigation.classList.toggle("is-open", !isOpen);
     });
-
-    navigation.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
-
-    // Close the menu with Escape or when tapping outside of it.
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeMenu();
-    });
-    document.addEventListener("click", (event) => {
-      if (!navigation.contains(event.target) && !menuToggle.contains(event.target)) closeMenu();
+    navigation.querySelectorAll("a").forEach((l) => l.addEventListener("click", closeMenu));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+    document.addEventListener("click", (e) => {
+      if (!navigation.contains(e.target) && !menuToggle.contains(e.target)) closeMenu();
     });
   }
 
-  /* 3. Dialogs: registration, trailer, about, theme details, program, speakers */
+  /* 3. Dialogs */
   const registerModal = document.querySelector("#register-modal");
-  const trailerModal = document.querySelector("#trailer-modal");
   const aboutModal = document.querySelector("#about-modal");
   const themeModal = document.querySelector("#theme-modal");
   const programModal = document.querySelector("#program-modal");
@@ -77,15 +63,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function bindOpeners(attribute, modal, preventDefault = false) {
     document.querySelectorAll(`[${attribute}]`).forEach((el) => {
-      el.addEventListener("click", (event) => {
-        if (preventDefault) event.preventDefault();
+      el.addEventListener("click", (e) => {
+        if (preventDefault) e.preventDefault();
         openModal(modal);
       });
     });
   }
 
   bindOpeners("data-open-register", registerModal);
-  bindOpeners("data-open-trailer", trailerModal);
   bindOpeners("data-open-about", aboutModal, true);
   bindOpeners("data-open-program", programModal, true);
   bindOpeners("data-open-speakers", speakersModal);
@@ -93,30 +78,56 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".modal").forEach((modal) => {
     modal.querySelector(".modal-close")?.addEventListener("click", () => modal.close());
 
-    // Close only when the click lands on the backdrop (outside the dialog box),
-    // not on the dialog's own padding.
-    modal.addEventListener("click", (event) => {
-      if (event.target !== modal) return;
+    // Close only when the click lands on the backdrop
+    modal.addEventListener("click", (e) => {
+      if (e.target !== modal) return;
       const r = modal.getBoundingClientRect();
       const inside =
-        event.clientX >= r.left && event.clientX <= r.right &&
-        event.clientY >= r.top && event.clientY <= r.bottom;
+        e.clientX >= r.left && e.clientX <= r.right &&
+        e.clientY >= r.top && e.clientY <= r.bottom;
       if (!inside) modal.close();
     });
-
-    modal.querySelectorAll("[data-close-modal]").forEach((el) =>
-      el.addEventListener("click", () => modal.close())
-    );
   });
 
-  /* 4. Demo registration form */
+  /* 4. Registration form (ONE submit handler, ONE close handler) */
   const registerForm = document.querySelector("#register-form");
   const modalIntro = document.querySelector("#register-modal .modal-intro");
   const registerSuccess = document.querySelector("#register-success");
+  const categorySelect = document.querySelector('#register-form select[name="category"]');
+  const studentCertificate = document.querySelector("#student-certificate");
+  const certificateInput = document.querySelector("#certificate");
+  const placesCount = document.querySelector("#places-count");
+
+  let remainingPlaces = 360;
+
+  function updatePlaces() {
+    if (placesCount) placesCount.textContent = remainingPlaces;
+  }
+  updatePlaces();
+
+  // Certificate upload only for students
+  categorySelect?.addEventListener("change", () => {
+    const isStudent = categorySelect.value === "student";
+    if (studentCertificate) studentCertificate.hidden = !isStudent;
+    if (certificateInput) {
+      certificateInput.required = isStudent;
+      if (!isStudent) certificateInput.value = "";
+    }
+  });
 
   registerForm?.addEventListener("submit", (event) => {
     event.preventDefault();
+
+    // The form has "novalidate", so we validate here and show the browser messages.
     if (!registerForm.reportValidity()) return;
+
+    if (remainingPlaces <= 0) {
+      alert("Sorry! All places are reserved.");
+      return;
+    }
+
+    remainingPlaces--;
+    updatePlaces();
 
     registerForm.hidden = true;
     if (modalIntro) modalIntro.hidden = true;
@@ -128,28 +139,30 @@ document.addEventListener("DOMContentLoaded", () => {
     if (registerForm) registerForm.hidden = false;
     if (modalIntro) modalIntro.hidden = false;
     if (registerSuccess) registerSuccess.hidden = true;
+    if (studentCertificate) studentCertificate.hidden = true;
+    if (certificateInput) {
+      certificateInput.required = false;
+      certificateInput.value = "";
+    }
   });
 
-  /* 5. Theme cards open the theme details dialog */
+  /* 5. Theme cards */
   const themes = {
     cyber: {
       title: "Cybersecurity",
-      description:
-        "Cybersecurity is the practice of protecting systems, networks and data from digital attacks. This theme explores modern security challenges and innovative ways to protect the digital world.",
+      description: "Cybersecurity is the practice of protecting systems, networks and data from digital attacks. This theme explores modern security challenges and innovative ways to protect the digital world.",
       topics: ["Network Security", "Ethical Hacking", "Data Protection", "Threat Detection"],
       image: "CS.jpg",
     },
     ai: {
       title: "Intelligent Systems",
-      description:
-        "Intelligent systems use artificial intelligence and advanced technologies to analyze data, learn and make smart decisions. This theme explores how AI is transforming our daily lives and industries.",
+      description: "Intelligent systems use artificial intelligence and advanced technologies to analyze data, learn and make smart decisions. This theme explores how AI is transforming our daily lives and industries.",
       topics: ["Machine Learning", "Artificial Intelligence", "Smart Applications", "AI Ethics"],
       image: "AI.jpg",
     },
     robotics: {
       title: "Robotics",
-      description:
-        "Robotics combines engineering, programming and intelligent systems to design machines capable of performing tasks. This theme explores automation and the future of robots.",
+      description: "Robotics combines engineering, programming and intelligent systems to design machines capable of performing tasks. This theme explores automation and the future of robots.",
       topics: ["Robot Design", "Automation", "Human-Robot Interaction", "Industrial Robotics"],
       image: "RB.jpg",
     },
@@ -166,8 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
     card.addEventListener("click", (event) => {
       const data = themes[card.dataset.theme];
       if (!data || !themeModal) return;
-
-      event.preventDefault(); // the inner "Explore" link opens the dialog instead of jumping
+      event.preventDefault();
 
       themeTitle.textContent = data.title;
       themeDescription.textContent = data.description;
@@ -175,14 +187,13 @@ document.addEventListener("DOMContentLoaded", () => {
       themeImage.src = data.image;
       themeImage.alt = data.title;
       themeTopics.replaceChildren(
-        ...data.topics.map((topic) => Object.assign(document.createElement("li"), { textContent: topic }))
+        ...data.topics.map((t) => Object.assign(document.createElement("li"), { textContent: t }))
       );
-
       openModal(themeModal);
     });
   });
 
-  /* 6. Scroll progress and sticky-header state */
+  /* 6. Scroll progress + sticky header */
   const progressBar = document.createElement("div");
   progressBar.className = "scroll-progress";
   progressBar.setAttribute("aria-hidden", "true");
@@ -191,13 +202,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const header = document.querySelector(".site-header");
 
   function updateScrollUI() {
-    const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = scrollableHeight > 0 ? window.scrollY / scrollableHeight : 0;
-
+    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = scrollable > 0 ? window.scrollY / scrollable : 0;
     progressBar.style.transform = `scaleX(${progress})`;
     header?.classList.toggle("is-scrolled", window.scrollY > 20);
   }
-
   window.addEventListener("scroll", updateScrollUI, { passive: true });
   window.addEventListener("resize", updateScrollUI, { passive: true });
   updateScrollUI();
@@ -207,159 +216,96 @@ document.addEventListener("DOMContentLoaded", () => {
     document.documentElement.classList.add("js-anim");
 
     const revealSelectors = [
-      ".event-detail",
-      ".about > *",
-      ".about-highlights article",
-      ".section-heading",
-      ".theme-card",
-      ".speaker-card",
-      ".organizer-card",
-      ".feature-card",
-      ".partner-logos > span",
-      ".faq-list details",
+      ".event-detail", ".about > *", ".about-highlights article", ".section-heading",
+      ".theme-card", ".spekers-card", ".organizer-card", ".feature-card",
+      ".partner-logos > span", ".faq-list details",
     ];
 
     revealSelectors.forEach((selector) => {
-      document.querySelectorAll(selector).forEach((element, index) => {
-        element.classList.add("reveal");
-        element.style.setProperty("--d", `${(index % 6) * 0.09}s`);
+      document.querySelectorAll(selector).forEach((el, i) => {
+        el.classList.add("reveal");
+        el.style.setProperty("--d", `${(i % 6) * 0.09}s`);
       });
     });
 
     document.querySelector(".about .conference-scene")?.classList.add("from-left");
     document.querySelector(".about-highlights")?.classList.add("from-right");
 
-    const revealObserver = new IntersectionObserver(
-      (entries, observer) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        el.classList.add("in");
+        observer.unobserve(el);
+        setTimeout(() => {
+          el.classList.remove("reveal", "in", "from-left", "from-right");
+          el.style.removeProperty("--d");
+        }, 1500);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
 
-          const element = entry.target;
-          element.classList.add("in");
-          observer.unobserve(element);
-
-          // After the entrance finishes, drop the reveal classes so hover effects work normally.
-          window.setTimeout(() => {
-            element.classList.remove("reveal", "in", "from-left", "from-right");
-            element.style.removeProperty("--d");
-          }, 1500);
-        });
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -35px 0px" }
-    );
-
-    document.querySelectorAll(".reveal").forEach((element) => revealObserver.observe(element));
+    document.querySelectorAll(".reveal").forEach((el) => revealObserver.observe(el));
   }
 
-  /* 8. Hero parallax */
-  const hero = document.querySelector(".hero-art");
-
-  if (hero && !reduceMotion && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    const layers = [
-      [hero.querySelector(".planet"), 12],
-      [hero.querySelector(".robot"), -16],
-      [hero.querySelector(".orbit-one"), 6],
-      [hero.querySelector(".orbit-two"), -6],
-    ].filter(([element]) => element);
-
-    hero.addEventListener("mousemove", (event) => {
-      const rect = hero.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - 0.5;
-      const y = (event.clientY - rect.top) / rect.height - 0.5;
-
-      layers.forEach(([element, strength]) => {
-        element.style.setProperty("--px", `${x * strength}px`);
-        element.style.setProperty("--py", `${y * strength}px`);
-      });
-    });
-
-    hero.addEventListener("mouseleave", () => {
-      layers.forEach(([element]) => {
-        element.style.setProperty("--px", "0px");
-        element.style.setProperty("--py", "0px");
-      });
-    });
-  }
-
-  /* 9. Countdown number animation */
-  Object.values(countdownFields).forEach((element) => {
-    if (!element || !("MutationObserver" in window)) return;
-
-    let previousValue = element.textContent;
-
+  /* 8. Countdown tick animation */
+  Object.values(cd).forEach((el) => {
+    if (!el || !("MutationObserver" in window)) return;
+    let prev = el.textContent;
     new MutationObserver(() => {
-      if (element.textContent === previousValue) return;
-
-      previousValue = element.textContent;
-      element.classList.remove("tick");
-      void element.offsetWidth;
-      element.classList.add("tick");
-    }).observe(element, { childList: true, characterData: true, subtree: true });
+      if (el.textContent === prev) return;
+      prev = el.textContent;
+      el.classList.remove("tick");
+      void el.offsetWidth;
+      el.classList.add("tick");
+    }).observe(el, { childList: true, characterData: true, subtree: true });
   });
 
-  /* 10. Scroll-spy navigation */
+  /* 9. Scroll-spy navigation */
   const navLinks = [...document.querySelectorAll(".nav-link")];
 
   if ("IntersectionObserver" in window && navLinks.length) {
-    const sectionObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-
-          navLinks.forEach((link) => {
-            link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`);
-          });
-        });
-      },
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
+    const spy = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        navLinks.forEach((link) =>
+          link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`)
+        );
+      });
+    }, { rootMargin: "-45% 0px -50% 0px" });
 
     navLinks.forEach((link) => {
       const section = document.getElementById(link.getAttribute("href").slice(1));
-      if (section) sectionObserver.observe(section);
+      if (section) spy.observe(section);
     });
   }
 
-  /* 11. Theme toggle — follows system until the visitor chooses.
-     (The initial theme is applied by a tiny script in <head> to avoid a flash.) */
+  /* 10. Theme toggle (dark / light) */
   const root = document.documentElement;
   const themeButton = document.querySelector(".theme-toggle");
   const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
 
   function getSavedTheme() {
-    try {
-      return window.localStorage.getItem("circa-theme");
-    } catch {
-      return null;
-    }
+    try { return localStorage.getItem("circa-theme"); } catch { return null; }
   }
 
   function applyTheme(theme) {
     root.dataset.theme = theme;
-    themeButton?.setAttribute(
-      "aria-label",
-      theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-    );
+    themeButton?.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
   }
 
   applyTheme(getSavedTheme() || (colorScheme.matches ? "dark" : "light"));
 
   themeButton?.addEventListener("click", () => {
-    const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
-    applyTheme(nextTheme);
-
-    try {
-      window.localStorage.setItem("circa-theme", nextTheme);
-    } catch {
-      // The theme still works for this page even if storage is unavailable.
-    }
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try { localStorage.setItem("circa-theme", next); } catch { /* storage unavailable */ }
   });
 
-  colorScheme.addEventListener("change", (event) => {
-    if (!getSavedTheme()) applyTheme(event.matches ? "dark" : "light");
+  colorScheme.addEventListener("change", (e) => {
+    if (!getSavedTheme()) applyTheme(e.matches ? "dark" : "light");
   });
 
-  /* 12. Program dialog day tabs */
+  /* 11. Program day tabs */
   const dayTabs = [...document.querySelectorAll(".day-tab")];
   const dayPanels = document.querySelectorAll(".day-panel");
 
@@ -380,14 +326,75 @@ document.addEventListener("DOMContentLoaded", () => {
   dayTabs.forEach((tab, index) => {
     tab.tabIndex = tab.classList.contains("active") ? 0 : -1;
     tab.addEventListener("click", () => selectDay(tab));
-
-    // Arrow-key navigation between tabs.
-    tab.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-      const step = event.key === "ArrowRight" ? 1 : -1;
+    tab.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const step = e.key === "ArrowRight" ? 1 : -1;
       const next = dayTabs[(index + step + dayTabs.length) % dayTabs.length];
       selectDay(next);
       next.focus();
     });
   });
+
+  /* 12. Contact dialog + contact form */
+  const contactLink = document.getElementById("contactLink");
+  const contactDialog = document.getElementById("contactDialog");
+  const contactForm = document.getElementById("contact-form");
+  const contactSuccess = document.getElementById("contact-success");
+
+  contactLink?.addEventListener("click", (e) => {
+    e.preventDefault();
+    openModal(contactDialog);
+  });
+
+  contactForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!contactForm.reportValidity()) return;
+    contactForm.hidden = true;
+    if (contactSuccess) contactSuccess.hidden = false;
+  });
+
+  contactDialog?.addEventListener("close", () => {
+    contactForm?.reset();
+    if (contactForm) contactForm.hidden = false;
+    if (contactSuccess) contactSuccess.hidden = true;
+  });
+
+  /* 13. Gallery lightbox */
+  const galleryModal = document.querySelector("#gallery-modal");
+  const galleryPreview = document.querySelector("#gallery-preview");
+  const galleryCaption = document.querySelector("#gallery-caption");
+  const galleryImages = Array.from(document.querySelectorAll(".gallery-group:first-child img"));
+  let galleryIndex = 0;
+
+  function showGalleryImage(index) {
+    if (!galleryImages.length) return;
+    galleryIndex = (index + galleryImages.length) % galleryImages.length;
+    const img = galleryImages[galleryIndex];
+    galleryPreview.src = img.src;
+    galleryPreview.alt = img.alt;
+    galleryCaption.textContent = img.alt;
+  }
+
+  if (galleryModal) {
+    galleryImages.forEach((img, i) => {
+      img.addEventListener("click", () => {
+        showGalleryImage(i);
+        galleryModal.showModal();
+      });
+    });
+
+    document.querySelector(".gallery-close")?.addEventListener("click", () => galleryModal.close());
+    document.querySelector(".gallery-prev")?.addEventListener("click", () => showGalleryImage(galleryIndex - 1));
+    document.querySelector(".gallery-next")?.addEventListener("click", () => showGalleryImage(galleryIndex + 1));
+
+    galleryModal.addEventListener("click", (e) => {
+      if (e.target === galleryModal) galleryModal.close();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!galleryModal.open) return;
+      if (e.key === "ArrowRight") showGalleryImage(galleryIndex + 1);
+      if (e.key === "ArrowLeft") showGalleryImage(galleryIndex - 1);
+    });
+  }
 });
