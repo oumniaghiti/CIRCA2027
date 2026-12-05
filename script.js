@@ -246,16 +246,16 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".reveal").forEach((el) => revealObserver.observe(el));
   }
 
-  /* 8. Countdown tick animation */
+  /* 8. Countdown  numbermove animation */
   Object.values(cd).forEach((el) => {
     if (!el || !("MutationObserver" in window)) return;
     let prev = el.textContent;
     new MutationObserver(() => {
       if (el.textContent === prev) return;
       prev = el.textContent;
-      el.classList.remove("tick");
+      el.classList.remove(" numbermove");
       void el.offsetWidth;
-      el.classList.add("tick");
+      el.classList.add(" numbermove");
     }).observe(el, { childList: true, characterData: true, subtree: true });
   });
 
