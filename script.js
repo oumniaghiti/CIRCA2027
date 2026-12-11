@@ -97,12 +97,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const certificateInput = document.querySelector("#certificate");
   const placesCount = document.querySelector("#places-count");
 
-  let remainingPlaces = 360;
+  let remainingPlaces = Number(
+    localStorage.getItem("remainingPlaces") ?? 360
+);
 
-  function updatePlaces() {
-    if (placesCount) placesCount.textContent = remainingPlaces;
-  }
-  updatePlaces();
+function updatePlaces() {
+    if (placesCount) {
+        placesCount.textContent = remainingPlaces;
+    }
+}
+
+updatePlaces();
 
   // Certificate upload only for students
   categorySelect?.addEventListener("change", () => {
@@ -114,24 +119,68 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  registerForm?.addEventListener("submit", (event) => {
+  registerForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    // The form has "novalidate", so we validate here and show the browser messages.
     if (!registerForm.reportValidity()) return;
 
     if (remainingPlaces <= 0) {
-      alert("Sorry! All places are reserved.");
-      return;
+        alert("Sorry! All places are reserved.");
+        return;
     }
 
-    remainingPlaces--;
-    updatePlaces();
+    try {
+        const formData = new FormData(registerForm);
 
-    registerForm.hidden = true;
-    if (modalIntro) modalIntro.hidden = true;
-    if (registerSuccess) registerSuccess.hidden = false;
-  });
+        const response = await fetch("registration.php", {
+            method: "POST",
+            body: formData
+        });
+
+
+        //detect email error reuse
+        const result = await response.text();
+        //get the element from html have the error emil id we find the place of he msg
+ const emailError = document.getElementById("email-error");
+
+emailError.textContent = "";
+//remove the show class if the user reregester it will not be fount
+emailError.classList.remove("show");
+//409:conflict
+if (response.status === 409) {
+    emailError.textContent = "This email is already registered.";
+    emailError.classList.add("show");
+
+    const emailInput = registerForm.querySelector('[name="email"]');
+    //find the place of the error in the form
+    emailInput.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+    });
+     //we put the I to write inside the email box
+    emailInput.focus();
+
+    return;
+}
+
+        if (!response.ok || !result.includes("Registration submitted successfully!")) {
+            alert("Registration failed: " + result);
+            return;
+        }
+
+        remainingPlaces--;
+        localStorage.setItem("remainingPlaces",remainingPlaces)
+        updatePlaces();
+
+        registerForm.hidden = true;
+        if (modalIntro) modalIntro.hidden = true;
+        if (registerSuccess) registerSuccess.hidden = false;
+
+    } catch (error) {
+        alert("Could not connect to the server. Please try again.");
+        console.error(error);
+    }
+});
 
   registerModal?.addEventListener("close", () => {
     registerForm?.reset();

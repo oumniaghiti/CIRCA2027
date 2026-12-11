@@ -311,10 +311,10 @@
       </span>
     </a>
     <div class="social-links" aria-label="Social links">
-      <a href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin"></i></a>
-      <a href="#" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
-      <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
-      <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+      <a href="https://linkedin/" aria-label="LinkedIn"><i class="fa-brands fa-linkedin"></i></a>
+      <a href="#twitter" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+      <a href="#https://instagram" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+      <a href="#https://facebook" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
     </div>
     <nav class="footer-links" aria-label="Footer links">
       <fieldset class="footer">
@@ -332,9 +332,9 @@
       <fieldset class="others">
         <legend>Legal</legend>
         <ul>
-          <li><a href="#">term &amp; condition</a></li>
+          <li><a href="#terms">term &amp; condition</a></li>
           <li><a id="contactLink" href="#">contact us</a></li>
-          <li><a href="#">help center</a></li>
+          <li><a href="#help">help center</a></li>
         </ul>
       </fieldset>
       <div class="fixnum"><i class="fa-solid fa-phone"></i><span>+213 31 XX XX XX</span></div>
@@ -350,12 +350,13 @@
   <h2 id="register-title">Register for <span>CIRCA 2027</span></h2>
   <p class="modal-intro">Save your place for three days of ideas, research and innovation.</p>
 
-  <form id="register-form" novalidate>
+  <form id="register-form" novalidate action="registration.php" method="post" enctype="multipart/form-data">
     <label>Full name
       <input name="name" autocomplete="name" required placeholder="Your name" />
     </label>
     <label>Email address
       <input name="email" type="email" autocomplete="email" required placeholder="you@example.com" />
+       <p id="email-error" class="field-error"></p>   
     </label>
     <label>Phone number
       <input name="phonenumber" type="tel" required placeholder="000000000" />
@@ -383,9 +384,9 @@
 
     <fieldset class="sessions-box">
       <legend><strong>Desired Sessions</strong></legend>
-      <label class="checkbox"><input type="checkbox" name="sessions" value="cybersecurity" /> Cybersecurity</label>
-      <label><input type="checkbox" name="sessions" value="robotics" /> Robotics</label>
-      <label><input type="checkbox" name="sessions" value="Intelligent Systems" /> Intelligent Systems</label>
+      <label class="checkbox"><input type="checkbox" name="sessions[]" value="cybersecurity" /> Cybersecurity</label>
+      <label><input type="checkbox" name="sessions[]" value="robotics" /> Robotics</label>
+      <label><input type="checkbox" name="sessions[]" value="Intelligent Systems" /> Intelligent Systems</label>
     </fieldset>
 
     <fieldset class="termsbox">

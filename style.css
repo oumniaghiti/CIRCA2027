@@ -1353,6 +1353,18 @@ fieldset {
   box-shadow: 0 0 0 3px #a87be633;
 }
 
+.field-error {
+    color: #e74c3c;
+    font-size: 13px;
+    margin-top: 5px;
+    display: none;
+}
+
+.field-error.show {
+    display: block;
+} 
+
+
 /* About */
 .about-modal {
   width: min(680px, calc(100% - 30px));
