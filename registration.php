@@ -7,19 +7,28 @@ require_once "database.php";
 // 1. استقبال البيانات
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $name = trim($_POST["name"] ?? "");
-    $email = trim($_POST["email"] ?? "");
-    $phone = trim($_POST["phonenumber"] ?? "");
-    $category = trim($_POST["category"] ?? "");
-    $organization = trim($_POST["organization"] ?? "");
+    $name = trim(strip_tags($_POST["name"] ?? ""));
+$email = trim($_POST["email"] ?? "");
+$phone = trim($_POST["phonenumber"] ?? "");
+$category = trim($_POST["category"] ?? "");
+$organization = trim(strip_tags($_POST["organization"] ?? ""));
     $sessions = $_POST["sessions"] ?? [];
     $conditions = isset($_POST["conditions"]);
+     
+   $allowedCategories = ["student", "professional", "academic"];
+if (!in_array($category, $allowedCategories, true)) {
+    die("Invalid participant category.");
+}
+if (empty($sessions)) {
+    die("Please select at least one session.");
+}
+
 
     // 2. التحقق من المعلومات
     if (
         $name === "" ||
         !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-        $phone === "" ||
+        !preg_match('/^[0-9+\s()-]{8,20}$/', $phone) ||
         $category === "" ||
         $organization === "" ||
         !is_array($sessions) ||
@@ -27,6 +36,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     ) {
         die("Please complete all required fields correctly.");
     }
+
+    // Check conference capacity
+$stmt = $pdo->prepare(
+    "SELECT capacity FROM conference_info WHERE id = 1"
+);
+$stmt->execute();
+$conference = $stmt->fetch(PDO::FETCH_ASSOC);
+
+$stmt = $pdo->prepare(
+    "SELECT COUNT(*) FROM registration
+     WHERE status IN ('pending', 'approved', 'confirmed')"
+);
+$stmt->execute();
+$registeredCount = (int) $stmt->fetchColumn();
+
+if (!$conference || $registeredCount >= (int)$conference["capacity"]) {
+    die("Sorry, the conference is full. Registration is closed.");
+}
+
 
     // 3. معالجة شهادة الطالب
     $certificatePath = null;
@@ -41,7 +69,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         $file = $_FILES["certificate"];
-
+         if ($file["error"] !== UPLOAD_ERR_OK || !is_uploaded_file($file["tmp_name"])) {
+    die("Invalid uploaded certificate.");
+}
         if ($file["size"] > 5 * 1024 * 1024) {
             die("Certificate must be smaller than 5 MB.");
         }

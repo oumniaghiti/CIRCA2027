@@ -305,6 +305,8 @@ body {
         <i class="fa-solid fa-users"></i> Registrations
     </a>
             <a  href="message.php"><i class="fa-solid fa-envelope"></i>  Messages</a>
+            <a href="manage_conference.php"><i class="fa-solid fa-building"></i>
+            Manage Conference</a>
             <?php if ($isSuperAdmin): ?>
                 <a  href="manage_admins.php"><i class="fa-solid fa-users-gear"></i>  Manage Admins</a>
             <?php endif; ?>

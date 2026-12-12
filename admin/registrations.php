@@ -429,18 +429,55 @@ th {
             </div>
         <?php endforeach; ?>
 
-        <div class="detail">
-            <strong>Student Certificate</strong>
+        
+<div class="detail">
+    <strong>Student Certificate</strong>
 
-            <?php if (!empty($selected["certificate_path"])): ?>
-                <a href="../<?= e($selected["certificate_path"]) ?>"
-                   target="_blank" rel="noopener">
-                    View Certificate
-                </a>
-            <?php else: ?>
-                <span>No certificate uploaded.</span>
-            <?php endif; ?>
-        </div>
+    <?php if (!empty($selected["certificate_path"])): ?>
+
+        <?php
+        $certificateUrl = $selected["certificate_path"];
+
+        // Support the old stored path too
+        if (strpos($certificateUrl, "/uploads/") === 0) {
+            $certificateUrl = "/CIRCA2027" . $certificateUrl;
+        }
+
+        $extension = strtolower(
+            pathinfo($certificateUrl, PATHINFO_EXTENSION)
+        );
+        ?>
+
+        <?php if ($extension === "pdf"): ?>
+
+            <iframe
+                src="<?= e($certificateUrl) ?>"
+                width="100%"
+                height="600"
+                style="border:1px solid #ddd; border-radius:10px;">
+            </iframe>
+
+        <?php elseif (in_array($extension, ["jpg", "jpeg", "png"], true)): ?>
+
+            <img
+                src="<?= e($certificateUrl) ?>"
+                alt="Student Certificate"
+                style="max-width:100%; max-height:600px;
+                       object-fit:contain; border-radius:10px;">
+
+        <?php else: ?>
+
+            <span>Unsupported certificate format.</span>
+
+        <?php endif; ?>
+
+    <?php else: ?>
+
+        <span>No certificate uploaded.</span>
+
+    <?php endif; ?>
+</div>
+
 
         <div class="detail">
             <strong>Change Registration Status</strong>
