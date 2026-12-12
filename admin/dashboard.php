@@ -449,6 +449,13 @@ body {
                 <i class="fa-solid fa-calendar-days"></i> Manage Program
             </a>
 
+            <a href="manage_speakers.php" 
+               target="contentFrame"
+               onclick="setActive(this)">
+               <i class="fa-solid fa-user-tag"></i>
+              Manage Speakers
+            </a>
+
             <?php if ($isSuperAdmin): ?>
             <a href="manage_admins.php"
                target="contentFrame"
