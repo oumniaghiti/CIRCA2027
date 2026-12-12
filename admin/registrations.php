@@ -3,83 +3,134 @@
 session_start();
 require_once "../database.php";
 
-// Check admin login
+// 1. Protect page
 if (!isset($_SESSION["admin_id"])) {
     header("Location: ../admin.php");
     exit;
 }
 
-$message = "";
-
-// DELETE REGISTRATION
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["delete_id"])) {
-    $id = (int) $_POST["delete_id"];
-
-    $stmt = $pdo->prepare("DELETE FROM registration WHERE id = ?");
-    $stmt->execute([$id]);
-
-    $message = "Registration deleted successfully.";
+// 2. CSRF protection
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
-// UPDATE REGISTRATION
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["update_id"])) {
-    $id = (int) $_POST["update_id"];
+$csrf = $_SESSION["csrf_token"];
+$message = "";
+$error = "";
 
-    $name = trim($_POST["name"] ?? "");
-    $email = trim($_POST["email"] ?? "");
-    $phone = trim($_POST["phonenumber"] ?? "");
-    $category = trim($_POST["category"] ?? "");
-    $organization = trim($_POST["organization"] ?? "");
-    $status = trim($_POST["status"] ?? "Pending");
+// 3. Handle actions
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $allowedStatus = ["Pending", "Approved", "Rejected"];
+    if (!hash_equals($csrf, $_POST["csrf_token"] ?? "")) {
+        die("Invalid request.");
+    }
 
-    if (
-        $name !== "" &&
-        filter_var($email, FILTER_VALIDATE_EMAIL) &&
-        in_array($status, $allowedStatus, true)
-    ) {
-        $stmt = $pdo->prepare("
-            UPDATE registration
-            SET name = ?, email = ?, phonenumber = ?,
-                category = ?, organization = ?, status = ?
-            WHERE id = ?
-        ");
+    $id = (int)($_POST["id"] ?? 0);
+    $action = $_POST["action"] ?? "";
 
-        $stmt->execute([
-            $name, $email, $phone,
-            $category, $organization, $status, $id
-        ]);
+    // Delete
+    if ($action === "delete" && $id > 0) {
+        $stmt = $pdo->prepare(
+            "DELETE FROM registration WHERE id = ?"
+        );
+        $stmt->execute([$id]);
 
-        $message = "Registration updated successfully.";
-    } else {
-        $message = "Please check the entered information.";
+        header("Location: registrations.php?message=deleted");
+        exit;
+    }
+
+    // Update participant information
+    if ($action === "edit" && $id > 0) {
+
+        $name = trim($_POST["name"] ?? "");
+        $email = trim($_POST["email"] ?? "");
+        $phone = trim($_POST["phonenumber"] ?? "");
+        $category = trim($_POST["category"] ?? "");
+        $organization = trim($_POST["organization"] ?? "");
+        $status = $_POST["status"] ?? "";
+
+        $allowed = ["Pending", "Approved", "Rejected"];
+
+        if (
+            $name === "" ||
+            !filter_var($email, FILTER_VALIDATE_EMAIL) ||
+            !in_array($status, $allowed, true)
+        ) {
+            $error = "Please check the entered information.";
+        } else {
+            $stmt = $pdo->prepare("
+                UPDATE registration
+                SET name = ?, email = ?, phonenumber = ?,
+                    category = ?, organization = ?, status = ?
+                WHERE id = ?
+            ");
+
+            $stmt->execute([
+                $name, $email, $phone,
+                $category, $organization, $status, $id
+            ]);
+
+            header("Location: registrations.php?view=" . $id . "&message=updated");
+            exit;
+        }
+    }
+
+    // Change status
+    if ($action === "status" && $id > 0) {
+
+        $status = $_POST["status"] ?? "";
+        $allowed = ["Pending", "Approved", "Rejected"];
+
+        if (in_array($status, $allowed, true)) {
+            $stmt = $pdo->prepare(
+                "UPDATE registration SET status = ? WHERE id = ?"
+            );
+            $stmt->execute([$status, $id]);
+
+            header("Location: registrations.php?view=" . $id . "&message=updated");
+            exit;
+        }
     }
 }
 
-// EXPORT CSV
+// 4. Export CSV
 if (isset($_GET["export"])) {
-    $stmt = $pdo->query("SELECT * FROM registration ORDER BY created_at DESC");
-    $registrations = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $stmt = $pdo->query("
+        SELECT * FROM registration
+        ORDER BY created_at DESC
+    ");
+
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     header("Content-Type: text/csv; charset=UTF-8");
     header("Content-Disposition: attachment; filename=registrations.csv");
 
-    $output = fopen("php://output", "w");
-    fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
+    $file = fopen("php://output", "w");
+    fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-    if (!empty($registrations)) {
-        fputcsv($output, array_keys($registrations[0]));
-        foreach ($registrations as $registration) {
-            fputcsv($output, $registration);
+    if ($rows) {
+        fputcsv($file, array_keys($rows[0]));
+
+        foreach ($rows as $row) {
+            fputcsv($file, $row);
         }
     }
 
-    fclose($output);
+    fclose($file);
     exit;
 }
 
-// SEARCH
+// 5. Messages
+if (($_GET["message"] ?? "") === "deleted") {
+    $message = "Registration deleted successfully.";
+}
+
+if (($_GET["message"] ?? "") === "updated") {
+    $message = "Registration updated successfully.";
+}
+
+// 6. Search participants
 $search = trim($_GET["search"] ?? "");
 
 if ($search !== "") {
@@ -98,14 +149,24 @@ if ($search !== "") {
 
 $registrations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// EDIT MODE
-$editId = isset($_GET["edit"]) ? (int) $_GET["edit"] : 0;
-$editRegistration = null;
+// 7. Get selected participant
+$viewId = (int)($_GET["view"] ?? 0);
+$editId = (int)($_GET["edit"] ?? 0);
 
-if ($editId > 0) {
-    $stmt = $pdo->prepare("SELECT * FROM registration WHERE id = ?");
-    $stmt->execute([$editId]);
-    $editRegistration = $stmt->fetch(PDO::FETCH_ASSOC);
+$selected = null;
+
+if ($viewId > 0 || $editId > 0) {
+    $selectedId = $viewId ?: $editId;
+
+    $stmt = $pdo->prepare(
+        "SELECT * FROM registration WHERE id = ?"
+    );
+    $stmt->execute([$selectedId]);
+    $selected = $stmt->fetch(PDO::FETCH_ASSOC);
+}
+
+function e($value) {
+    return htmlspecialchars((string)($value ?? ""), ENT_QUOTES, "UTF-8");
 }
 ?>
 
@@ -113,18 +174,20 @@ if ($editId > 0) {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manage Registrations | CIRCA 2027</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registration Management | CIRCA 2027</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
-    padding: 35px;
+    padding: 30px;
     font-family: Arial, sans-serif;
     background: #f4f3fa;
-    color: #202044;
+    color: #252044;
 }
 
 .container {
@@ -132,85 +195,126 @@ body {
     margin: auto;
 }
 
-h1 { color: #30205f; }
-
-.message {
-    background: #e7e1fa;
-    padding: 13px;
-    border-radius: 8px;
-    margin: 15px 0;
+h1, h2 {
+    color: #30205e;
 }
 
-.toolbar {
+.card {
+    background: white;
+    padding: 22px;
+    border-radius: 12px;
+    margin: 22px 0;
+}
+
+.message {
+    padding: 12px;
+    background: #e5f5e9;
+    color: #216b37;
+    border-radius: 8px;
+}
+
+.error {
+    padding: 12px;
+    background: #ffe8e8;
+    color: #a52b2b;
+    border-radius: 8px;
+}
+
+.toolbar, .actions {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin: 25px 0;
+    align-items: center;
 }
 
 input, select {
     padding: 10px;
-    border: 1px solid #ccc;
+    border: 1px solid #ddd;
     border-radius: 7px;
+    margin: 5px 0;
 }
 
 button, .btn {
-    display: inline-block;
+    padding: 10px 14px;
     border: none;
-    padding: 9px 13px;
     border-radius: 7px;
     cursor: pointer;
     text-decoration: none;
+    display: inline-block;
     font-size: 13px;
 }
 
-.primary { background: #39266e; color: white; }
-.edit { background: #e8ddff; color: #39266e; }
-.delete { background: #ffe2e2; color: #a32222; }
-.back { background: #ddd; color: #222; }
+.primary {
+    background: #39266e;
+    color: white;
+}
+
+.edit {
+    background: #e8ddff;
+    color: #39266e;
+}
+
+.delete {
+    background: #ffe2e2;
+    color: #a32222;
+}
+
+.back {
+    background: #e5e3ed;
+    color: #30205e;
+}
 
 table {
     width: 100%;
     border-collapse: collapse;
     background: white;
-    border-radius: 10px;
-    overflow: hidden;
 }
 
 th, td {
     padding: 13px;
-    border-bottom: 1px solid #eee;
     text-align: left;
+    border-bottom: 1px solid #eee;
     font-size: 13px;
 }
 
 th {
-    background: #30205f;
+    background: #30205e;
     color: white;
 }
 
-.actions {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
+.table-wrap {
+    overflow-x: auto;
 }
 
-.edit-form {
-    background: white;
-    padding: 22px;
-    border-radius: 12px;
-    margin: 25px 0;
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
 }
 
-.edit-form input, .edit-form select {
-    display: block;
+.form-grid input, .form-grid select {
     width: 100%;
-    margin: 8px 0 15px;
 }
 
-@media(max-width: 750px) {
+.detail {
+    padding: 13px 0;
+    border-bottom: 1px solid #eee;
+}
+
+.detail strong {
+    display: block;
+    color: #777;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.detail span {
+    overflow-wrap: anywhere;
+}
+
+@media(max-width: 650px) {
     body { padding: 15px; }
-    table { display: block; overflow-x: auto; }
+    .form-grid { grid-template-columns: 1fr; }
 }
 </style>
 </head>
@@ -219,125 +323,238 @@ th {
 <div class="container">
 
 <h1>Registration Management</h1>
-<p>Manage all CIRCA 2027 participants.</p>
+<p>Manage CIRCA 2027 participants.</p>
 
-<?php if ($message !== ""): ?>
-    <div class="message">
-        <?= htmlspecialchars($message) ?>
-    </div>
+<?php if ($message): ?>
+    <p class="message"><?= e($message) ?></p>
 <?php endif; ?>
 
-<?php if ($editRegistration): ?>
-<div class="edit-form">
-    <h2>Edit Registration #<?= (int)$editRegistration["id"] ?></h2>
+<?php if ($error): ?>
+    <p class="error"><?= e($error) ?></p>
+<?php endif; ?>
+
+<!-- EDIT PARTICIPANT -->
+<?php if ($editId > 0 && $selected): ?>
+
+<div class="card">
+    <h2>Edit Registration #<?= (int)$selected["id"] ?></h2>
 
     <form method="POST">
-        <input type="hidden" name="update_id"
-               value="<?= (int)$editRegistration["id"] ?>">
+        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+        <input type="hidden" name="action" value="edit">
+        <input type="hidden" name="id" value="<?= (int)$selected["id"] ?>">
 
-        <label>Full Name</label>
-        <input type="text" name="name" required
-               value="<?= htmlspecialchars($editRegistration["name"]) ?>">
+        <div class="form-grid">
 
-        <label>Email</label>
-        <input type="email" name="email" required
-               value="<?= htmlspecialchars($editRegistration["email"]) ?>">
+            <div>
+                <label>Full Name</label>
+                <input name="name" required value="<?= e($selected["name"]) ?>">
+            </div>
 
-        <label>Phone</label>
-        <input type="text" name="phonenumber"
-               value="<?= htmlspecialchars($editRegistration["phonenumber"]) ?>">
+            <div>
+                <label>Email</label>
+                <input type="email" name="email" required value="<?= e($selected["email"]) ?>">
+            </div>
 
-        <label>Category</label>
-        <input type="text" name="category"
-               value="<?= htmlspecialchars($editRegistration["category"]) ?>">
+            <div>
+                <label>Phone</label>
+                <input name="phonenumber" value="<?= e($selected["phonenumber"]) ?>">
+            </div>
 
-        <label>Organization</label>
-        <input type="text" name="organization"
-               value="<?= htmlspecialchars($editRegistration["organization"] ?? "") ?>">
+            <div>
+                <label>Category</label>
+                <input name="category" value="<?= e($selected["category"]) ?>">
+            </div>
 
-        <label>Status</label>
-        <select name="status">
-            <?php foreach (["Pending", "Approved", "Rejected"] as $status): ?>
-                <option value="<?= $status ?>"
-                    <?= $editRegistration["status"] === $status ? "selected" : "" ?>>
-                    <?= $status ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
+            <div>
+                <label>Organization</label>
+                <input name="organization" value="<?= e($selected["organization"]) ?>">
+            </div>
+
+            <div>
+                <label>Status</label>
+                <select name="status">
+                    <?php foreach (["Pending", "Approved", "Rejected"] as $s): ?>
+                        <option value="<?= e($s) ?>"
+                            <?= ($selected["status"] ?? "") === $s ? "selected" : "" ?>>
+                            <?= e($s) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+        </div>
 
         <button class="primary" type="submit">Save Changes</button>
         <a class="btn back" href="registrations.php">Cancel</a>
     </form>
 </div>
-<?php endif; ?>
 
-<div class="toolbar">
-    <form method="GET">
-        <input type="text" name="search"
-               placeholder="Search name or email..."
-               value="<?= htmlspecialchars($search) ?>">
-        <button class="primary">Search</button>
-    </form>
+<?php elseif ($viewId > 0): ?>
 
-    <a class="btn primary" href="registrations.php?export=1">
-        Export CSV
-    </a>
+<!-- PARTICIPANT DETAILS -->
+<div class="card">
 
-    <a class="btn back" href="dashboard.php">Back to Dashboard</a>
-</div>
+    <?php if ($selected): ?>
 
-<h2>Participants (<?= count($registrations) ?>)</h2>
+        <h2>Participant Details</h2>
 
-<table>
-<thead>
-<tr>
-    <th>ID</th>
-    <th>Name</th>
-    <th>Email</th>
-    <th>Phone</th>
-    <th>Category</th>
-    <th>Status</th>
-    <th>Actions</th>
-</tr>
-</thead>
+        <?php
+        $fields = [
+            "id" => "Registration ID",
+            "name" => "Full Name",
+            "email" => "Email",
+            "phonenumber" => "Phone Number",
+            "category" => "Category",
+            "organization" => "Organization",
+            "sessions" => "Selected Sessions",
+            "conditions_accepted" => "Terms and Conditions",
+            "status" => "Registration Status",
+            "created_at" => "Registration Date"
+        ];
+        ?>
 
-<tbody>
-<?php if (empty($registrations)): ?>
-<tr>
-    <td colspan="7">No registrations found.</td>
-</tr>
-<?php else: ?>
+        <?php foreach ($fields as $key => $label): ?>
+            <div class="detail">
+                <strong><?= e($label) ?></strong>
+                <span>
+                    <?php
+                    if ($key === "conditions_accepted") {
+                        echo !empty($selected[$key]) ? "Accepted" : "Not accepted";
+                    } else {
+                        echo nl2br(e($selected[$key] ?? "Not specified"));
+                    }
+                    ?>
+                </span>
+            </div>
+        <?php endforeach; ?>
 
-<?php foreach ($registrations as $r): ?>
-<tr>
-    <td><?= (int)$r["id"] ?></td>
-    <td><?= htmlspecialchars($r["name"]) ?></td>
-    <td><?= htmlspecialchars($r["email"]) ?></td>
-    <td><?= htmlspecialchars($r["phonenumber"]) ?></td>
-    <td><?= htmlspecialchars($r["category"]) ?></td>
-    <td><?= htmlspecialchars($r["status"]) ?></td>
+        <div class="detail">
+            <strong>Student Certificate</strong>
 
-    <td>
-        <div class="actions">
-            <a class="btn edit"
-               href="registrations.php?edit=<?= (int)$r["id"] ?>">
-                Edit
-            </a>
+            <?php if (!empty($selected["certificate_path"])): ?>
+                <a href="../<?= e($selected["certificate_path"]) ?>"
+                   target="_blank" rel="noopener">
+                    View Certificate
+                </a>
+            <?php else: ?>
+                <span>No certificate uploaded.</span>
+            <?php endif; ?>
+        </div>
 
-            <form method="POST"
-                  onsubmit="return confirm('Are you sure you want to delete this registration?');">
-                <input type="hidden" name="delete_id"
-                       value="<?= (int)$r["id"] ?>">
-                <button class="delete" type="submit">Delete</button>
+        <div class="detail">
+            <strong>Change Registration Status</strong>
+
+            <form method="POST" class="actions">
+                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                <input type="hidden" name="action" value="status">
+                <input type="hidden" name="id" value="<?= (int)$selected["id"] ?>">
+
+                <button class="primary" name="status" value="Approved">Approve</button>
+                <button class="delete" name="status" value="Rejected">Reject</button>
+                <button class="back" name="status" value="Pending">Set Pending</button>
             </form>
         </div>
-    </td>
-</tr>
-<?php endforeach; ?>
+
+        <a class="btn back" href="registrations.php">Back to Registrations</a>
+
+    <?php else: ?>
+        <p>Registration not found.</p>
+        <a class="btn back" href="registrations.php">Back</a>
+    <?php endif; ?>
+
+</div>
 
 <?php endif; ?>
-</tbody>
-</table>
+
+<!-- SEARCH AND ACTIONS -->
+<div class="card">
+
+    <div class="toolbar">
+
+        <form method="GET">
+            <input type="text" name="search"
+                   placeholder="Search name or email"
+                   value="<?= e($search) ?>">
+            <button class="primary">Search</button>
+        </form>
+
+        <a class="btn primary" href="registrations.php?export=1">
+            Export CSV
+        </a>
+
+        <a class="btn back" href="dashboard.php">
+            Back to Dashboard
+        </a>
+
+    </div>
+
+    <h2>Participants (<?= count($registrations) ?>)</h2>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+            <?php if (!$registrations): ?>
+                <tr>
+                    <td colspan="7">No registrations found.</td>
+                </tr>
+            <?php endif; ?>
+
+            <?php foreach ($registrations as $r): ?>
+                <tr>
+                    <td><?= (int)$r["id"] ?></td>
+                    <td><?= e($r["name"]) ?></td>
+                    <td><?= e($r["email"]) ?></td>
+                    <td><?= e($r["phonenumber"]) ?></td>
+                    <td><?= e($r["category"]) ?></td>
+                    <td><?= e($r["status"]) ?></td>
+
+                    <td>
+                        <div class="actions">
+
+                            <a class="btn primary"
+                               href="registrations.php?view=<?= (int)$r["id"] ?>">
+                                Details
+                            </a>
+
+                            <a class="btn edit"
+                               href="registrations.php?edit=<?= (int)$r["id"] ?>">
+                                Edit
+                            </a>
+
+                            <form method="POST"
+                                  onsubmit="return confirm('Delete this registration?');">
+
+                                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="id" value="<?= (int)$r["id"] ?>">
+
+                                <button class="delete" type="submit">Delete</button>
+                            </form>
+
+                        </div>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+
+            </tbody>
+        </table>
+    </div>
+
+</div>
 
 </div>
 </body>
