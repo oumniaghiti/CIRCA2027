@@ -1,3 +1,19 @@
+
+<?php
+require_once "database.php";
+
+// Get conference information
+$stmt = $pdo->query("SELECT * FROM conference_info WHERE id = 1");
+$conference = $stmt->fetch(PDO::FETCH_ASSOC);
+
+// Get program sessions
+$stmt = $pdo->query(
+    "SELECT * FROM sessions ORDER BY session_date, start_time"
+);
+$sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+?>
+
+
 <!doctype html>
 <html lang="en">
 <head>
