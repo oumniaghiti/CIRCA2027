@@ -394,18 +394,36 @@ if (response.status === 409) {
     openModal(contactDialog);
   });
 
-  contactForm?.addEventListener("submit", (e) => {
+  
+contactForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!contactForm.reportValidity()) return;
-    contactForm.hidden = true;
-    if (contactSuccess) contactSuccess.hidden = false;
-  });
 
-  contactDialog?.addEventListener("close", () => {
-    contactForm?.reset();
-    if (contactForm) contactForm.hidden = false;
-    if (contactSuccess) contactSuccess.hidden = true;
-  });
+    if (!contactForm.reportValidity()) return;
+
+    try {
+        const response = await fetch("contacts.php", {
+            method: "POST",
+            body: new FormData(contactForm)
+        });
+
+        const result = await response.text();
+
+        if (!response.ok) {
+            throw new Error(result);
+        }
+
+        if (result.trim() === "Message sent successfully!") {
+            contactForm.hidden = true;
+            if (contactSuccess) contactSuccess.hidden = false;
+        } else {
+            alert(result);
+        }
+
+    } catch (error) {
+        alert(error.message || "Something went wrong. Please try again.");
+    }
+});
+
 
   /* 13. Gallery lightbox */
   const galleryModal = document.querySelector("#gallery-modal");
