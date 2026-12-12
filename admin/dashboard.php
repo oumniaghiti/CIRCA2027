@@ -253,7 +253,7 @@ body {
 
 <section class="actions">
 
-    <a href="../index.html" target="_blank" class="action-card">
+    <a href="../index.php" target="_blank" class="action-card">
         <div class="action-icon">
             <i class="fa-regular fa-window-maximize"></i>
         </div>
@@ -421,7 +421,7 @@ body {
                 <i class="fa-solid fa-chart-line"></i> Dashboard
             </a>
 
-            <a href="../index.html" target="_blank">
+            <a href="../index.php" target="_blank">
                 <i class="fa-regular fa-window-maximize"></i> View Website
             </a>
 
