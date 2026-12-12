@@ -47,7 +47,7 @@ $organizers = (int) $pdo->query(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CIRCA 2027 | Admin Dashboard</title>
-
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
 <style>
 * {
     margin: 0;
@@ -96,6 +96,7 @@ body {
     margin-bottom: 15px;
     letter-spacing: 2px;
 }
+
 
 .nav a {
     display: block;
@@ -186,7 +187,7 @@ body {
 
 .stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 20px;
     margin-bottom: 35px;
 }
@@ -298,16 +299,19 @@ body {
         <div class="nav-title">MAIN MENU</div>
 
         <nav class="nav">
-            <a href="dashboard.php" class="active">▦ Dashboard</a>
-            <a href="../index.html">⌂ View Website</a>
-
+            <a href="dashboard.php" class="active"><i class="fa-solid fa-chart-line"></i> Dashboard</a>
+            <a href="../index.html"><i class="fa-regular fa-window-maximize"></i></i> View Website</a>
+            <a href="registrations.php">
+        <i class="fa-solid fa-users"></i> Registrations
+    </a>
+            <a  href="message.php"><i class="fa-solid fa-envelope"></i>  Messages</a>
             <?php if ($isSuperAdmin): ?>
-                <a href="manage_admins.php">♙ Manage Admins</a>
+                <a  href="manage_admins.php"><i class="fa-solid fa-users-gear"></i>  Manage Admins</a>
             <?php endif; ?>
         </nav>
 
         <div class="sidebar-bottom">
-            <a href="../logout.php" class="logout">↪ Logout</a>
+            <a href="../logout.php" class="logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a>
         </div>
 
     </aside>
@@ -338,20 +342,22 @@ body {
         <section class="stats">
 
             <div class="stat-card">
-                <div class="stat-icon">📝</div>
+                <div class="stat-icon"><i class="fa-solid fa-address-book"></i></div>
                 <h3><?= $registrations ?></h3>
                 <p>Total Registrations</p>
             </div>
 
             <div class="stat-card">
-                <div class="stat-icon">✉️</div>
+               <div class="stat-icon">
+    <i class="fa-solid fa-envelope"></i>
+</div>
                 <h3><?= $messages ?></h3>
                 <p>Contact Messages</p>
             </div>
 
             <?php if ($isSuperAdmin): ?>
             <div class="stat-card">
-                <div class="stat-icon">👥</div>
+                <div class="stat-icon"><i class="fa-solid fa-user-group"></i></div>
                 <h3><?= $organizers ?></h3>
                 <p>Organizers</p>
             </div>
@@ -364,14 +370,14 @@ body {
         <section class="actions">
 
             <a href="../index.html" class="action-card">
-                <div class="action-icon">🌐</div>
+                <div class="action-icon"><i class="fa-regular fa-window-maximize"></i></div>
                 <h3>View Website</h3>
                 <p>Visit the public CIRCA 2027 conference website.</p>
             </a>
 
             <?php if ($isSuperAdmin): ?>
             <a href="manage_admins.php" class="action-card">
-                <div class="action-icon">👥</div>
+                <div class="action-icon"><i class="fa-solid fa-users-line"></i></div>
                 <h3>Manage Admins</h3>
                 <p>Create and manage organizer accounts.</p>
             </a>
