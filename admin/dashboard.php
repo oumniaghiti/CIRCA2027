@@ -456,6 +456,10 @@ body {
               Manage Speakers
             </a>
 
+            <a href="manage_organizers.php" target="contentFrame">
+             Manage Organizing Team
+               </a>
+
             <?php if ($isSuperAdmin): ?>
             <a href="manage_admins.php"
                target="contentFrame"
